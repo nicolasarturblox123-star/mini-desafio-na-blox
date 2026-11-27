@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Mini Desafio NA blox</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;padding:12px;background:#101827;color:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+  .game{width:min(100%,520px);margin:auto;background:linear-gradient(160deg,#202f49,#111827);border:1px solid #3b4c68;border-radius:18px;padding:12px;box-shadow:0 8px 28px #0005}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.brand{font-weight:800;font-size:16px}.stats{display:flex;gap:12px;font-size:13px;color:#dbeafe}.stats b{color:#fff}
+  canvas{display:block;width:100%;height:auto;aspect-ratio:16/10;background:linear-gradient(#0b1930,#172b49);border-radius:12px;border:1px solid #435675;touch-action:none}
+  .controls{display:flex;justify-content:center;gap:12px;margin-top:10px}.controls button,.start{border:0;border-radius:12px;padding:11px 20px;font-size:15px;font-weight:700;color:#101827;background:#facc15;touch-action:manipulation}.controls button{min-width:100px}.start{background:#60a5fa;color:#081426}
+  .actions{display:flex;justify-content:center;margin-top:10px}.hint{text-align:center;color:#cbd5e1;font-size:12px;margin:9px 0 0}.overlay{position:relative}.message{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;text-align:center;padding:18px;background:#071326b8;border-radius:12px}.message strong{font-size:20px}.message span{font-size:13px;color:#e2e8f0}
+  @media(min-width:600px){body{padding:8px}.game{padding:10px}}
+</style>
+</head>
+<body>
+<section class="game" aria-label="Mini jogo de desviar de obstáculos">
+  <div class="top"><div class="brand">🎮 Mini Desafio NA blox</div><div class="stats"><span>Pontos: <b id="score">0</b></span><span>Tempo: <b id="time">30</b>s</span></div></div>
+  <div class="overlay">
+    <canvas id="board" width="640" height="400" aria-label="Desvie dos blocos que caem"></canvas>
+    <div class="message" id="message"><strong>Pronto para jogar?</strong><span>Desvie dos blocos por 30 segundos!</span><button class="start" id="start">Jogar</button></div>
+  </div>
+  <div class="controls"><button id="left" aria-label="Mover para a esquerda">◀ Esquerda</button><button id="right" aria-label="Mover para a direita">Direita ▶</button></div>
+  <p class="hint">Use ← → no computador ou os botões no celular.</p>
+</section>
+<script>
+(()=>{
+ const c=document.getElementById('board'),ctx=c.getContext('2d'),scoreEl=document.getElementById('score'),timeEl=document.getElementById('time'),msg=document.getElementById('message');
+ let player,blocks,score,seconds,running,last,spawn,keys={left:false,right:false},raf;
+ const W=c.width,H=c.height;
+ function reset(){player={x:W/2-18,y:H-58,w:36,h:36,speed:6};blocks=[];score=0;seconds=30;spawn=0;last=0;scoreEl.textContent=0;timeEl.textContent=30;}
+ function draw(){ctx.clearRect(0,0,W,H);ctx.fillStyle='#ffffff12';for(let x=0;x<W;x+=40){ctx.fillRect(x,0,1,H)}for(let y=0;y<H;y+=40){ctx.fillRect(0,y,W,1)}
+  ctx.fillStyle='#60a5fa';ctx.beginPath();ctx.roundRect(player.x,player.y,player.w,player.h,9);ctx.fill();ctx.fillStyle='#10213a';ctx.fillRect(player.x+9,player.y+10,6,6);ctx.fillRect(player.x+22,player.y+10,6,6);ctx.fillStyle='#facc15';ctx.fillRect(player.x+12,player.y+24,12,4);
+  blocks.forEach(b=>{ctx.fillStyle=b.color;ctx.beginPath();ctx.roundRect(b.x,b.y,b.w,b.h,7);ctx.fill()});
+ }
+ function end(){running=false;cancelAnimationFrame(raf);msg.style.display='flex';msg.innerHTML=`<strong>Fim de jogo! 🏁</strong><span>Você fez ${score} pontos.</span><button class="start" id="again">Jogar novamente</button>`;document.getElementById('again').onclick=startGame;}
+ function loop(t){if(!running)return;const dt=Math.min((t-last)/16.67||1,2);last=t;spawn+=dt;if(spawn>28){spawn=0;const w=28+Math.random()*48;blocks.push({x:Math.random()*(W-w),y:-45,w,h:24+Math.random()*22,v:2.7+Math.random()*1.7,color:['#fb7185','#a78bfa','#34d399','#fbbf24'][Math.floor(Math.random()*4)]})}
+  if(keys.left)player.x-=player.speed*dt;if(keys.right)player.x+=player.speed*dt;player.x=Math.max(0,Math.min(W-player.w,player.x));
+  blocks.forEach(b=>b.y+=b.v*dt);blocks=blocks.filter(b=>b.y<H+50);for(const b of blocks){if(player.x<b.x+b.w&&player.x+player.w>b.x&&player.y<b.y+b.h&&player.y+player.h>b.y){end();return}}
+  score+=Math.max(0,Math.floor(dt));scoreEl.textContent=score;seconds-=dt/60;timeEl.textContent=Math.max(0,Math.ceil(seconds));if(seconds<=0){end();return}draw();raf=requestAnimationFrame(loop);
+ }
+ function startGame(){cancelAnimationFrame(raf);reset();msg.style.display='none';running=true;last=performance.now();draw();raf=requestAnimationFrame(loop)}
+ document.getElementById('start').onclick=startGame;
+ function hold(id,key){const el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();keys[key]=true});['pointerup','pointercancel','pointerleave'].forEach(ev=>el.addEventListener(ev,()=>keys[key]=false));}
+ hold('left','left');hold('right','right');window.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')keys.left=true;if(e.key==='ArrowRight'||e.key==='d')keys.right=true});window.addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='a')keys.left=false;if(e.key==='ArrowRight'||e.key==='d')keys.right=false});
+ reset();draw();
+})();
+</script>
+</body>
+</html>
